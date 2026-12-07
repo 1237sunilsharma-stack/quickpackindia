@@ -32,18 +32,38 @@ dotenv.config();
 const app = express();
 const PORT = process.env.PORT || 5000;
 
+// Allowed frontend origins (normalized without trailing slash)
+const allowedOrigins = [
+  "http://localhost:3000",
+  "http://localhost:5173",
+  "http://127.0.0.1:5173",
+  "https://quickpackindia-all7.vercel.app",
+  "https://www.quickpackindia.com",
+  "https://quickpackindia.com",
+  ...(process.env.CLIENT_URL
+    ? process.env.CLIENT_URL.split(",").map((url) => url.trim().replace(/\/+$/, ""))
+    : []),
+];
+
 // Security & Parsing Middlewares
 app.use(
   cors({
     origin: (origin, callback) => {
-      // Allow localhost, dev ports, or same origin
-      if (!origin || origin.includes("localhost") || origin.includes("127.0.0.1")) {
-        callback(null, true);
-      } else {
-        callback(null, true);
+      // Allow server-to-server, curl, or requests with no Origin header
+      if (!origin) {
+        return callback(null, true);
       }
+
+      const normalizedOrigin = origin.replace(/\/+$/, "");
+      if (allowedOrigins.includes(normalizedOrigin)) {
+        return callback(null, true);
+      }
+
+      return callback(new Error(`CORS policy blocked origin: ${origin}`));
     },
     credentials: true,
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
   })
 );
 
@@ -64,7 +84,10 @@ app.get("/api/health", (req, res) => {
 // Dynamic XML Sitemap
 app.get("/sitemap.xml", async (req, res) => {
   try {
-    const siteUrl = process.env.VITE_SITE_URL || "http://localhost:3000";
+    const siteUrl = (process.env.VITE_SITE_URL || "https://www.quickpackindia.com").replace(
+      /\/+$/,
+      ""
+    );
     const [products, categories, blogs] = await Promise.all([
       Product.find({ isActive: true, "seo.noIndex": { $ne: true } }, "slug updatedAt").lean(),
       Category.find({ isActive: true }, "slug updatedAt").lean(),
@@ -86,17 +109,23 @@ app.get("/sitemap.xml", async (req, res) => {
     }
 
     for (const cat of categories) {
-      const lastmod = cat.updatedAt ? new Date(cat.updatedAt).toISOString().split("T")[0] : new Date().toISOString().split("T")[0];
+      const lastmod = cat.updatedAt
+        ? new Date(cat.updatedAt).toISOString().split("T")[0]
+        : new Date().toISOString().split("T")[0];
       xml += `  <url>\n    <loc>${siteUrl}/products?category=${cat.slug}</loc>\n    <lastmod>${lastmod}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.85</priority>\n  </url>\n`;
     }
 
     for (const prod of products) {
-      const lastmod = prod.updatedAt ? new Date(prod.updatedAt).toISOString().split("T")[0] : new Date().toISOString().split("T")[0];
+      const lastmod = prod.updatedAt
+        ? new Date(prod.updatedAt).toISOString().split("T")[0]
+        : new Date().toISOString().split("T")[0];
       xml += `  <url>\n    <loc>${siteUrl}/products/${prod.slug}</loc>\n    <lastmod>${lastmod}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.9</priority>\n  </url>\n`;
     }
 
     for (const blog of blogs) {
-      const lastmod = blog.updatedAt ? new Date(blog.updatedAt).toISOString().split("T")[0] : new Date().toISOString().split("T")[0];
+      const lastmod = blog.updatedAt
+        ? new Date(blog.updatedAt).toISOString().split("T")[0]
+        : new Date().toISOString().split("T")[0];
       xml += `  <url>\n    <loc>${siteUrl}/blog/${blog.slug}</loc>\n    <lastmod>${lastmod}</lastmod>\n    <changefreq>monthly</changefreq>\n    <priority>0.7</priority>\n  </url>\n`;
     }
 
