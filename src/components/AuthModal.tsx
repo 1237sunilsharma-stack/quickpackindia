@@ -118,12 +118,7 @@ export function AuthModal() {
           </button>
         </div>
 
-        {/* Demo Credentials Hint */}
-        <div className="mt-3 rounded-lg border border-dashed border-primary/40 bg-primary/5 p-2.5 text-center text-xs text-muted-foreground">
-          <p className="font-semibold text-primary">Demo Admin & User Logins:</p>
-          <p className="mt-0.5">Admin: <span className="font-mono text-foreground font-semibold">admin@quickpack.in</span> / <span className="font-mono text-foreground font-semibold">Admin@123</span></p>
-          <p>User: <span className="font-mono text-foreground font-semibold">rahul.sharma@example.com</span> / <span className="font-mono text-foreground font-semibold">User@123</span></p>
-        </div>
+
 
         {/* LOGIN FORM */}
         {tab === "login" ? (
